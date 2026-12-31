@@ -30,10 +30,10 @@ func (m *mockNotificationRepo) CreateNotification(ctx context.Context, n notific
 	return 42, nil
 }
 
-func (m *mockNotificationRepo) AssignNotificationToUsersWithPermission(ctx context.Context, id int, perm string) error {
+func (m *mockNotificationRepo) AssignNotificationToUsersWithPermission(ctx context.Context, id int, perm string) ([]int, error) {
 	m.assignCalled = true
 	m.lastPermission = perm
-	return nil
+	return []int{1, 2, 3}, nil
 }
 
 func (m *mockNotificationRepo) AssignNotificationToUser(ctx context.Context, userID, notifID int) error {
@@ -88,10 +88,6 @@ func (m *mockNotificationRepo) SetChannelPreference(ctx context.Context, pref no
 
 func (m *mockNotificationRepo) GetDefaultChannelPreference(ctx context.Context, cat notifications.NotificationCategory) (*notifications.ChannelPreference, error) {
 	return &notifications.ChannelPreference{EmailEnabled: true, InAppEnabled: true}, nil
-}
-
-func (m *mockNotificationRepo) GetUserIDsWithPermission(ctx context.Context, permission string) ([]int, error) {
-	return []int{1, 2, 3}, nil
 }
 
 func (m *mockNotificationRepo) GetUsersWithPermissionAndEmail(ctx context.Context, permission string) ([]database.UserEmailInfo, error) {

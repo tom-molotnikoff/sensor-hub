@@ -18,8 +18,9 @@ type UserEmailInfo struct {
 type NotificationRepository interface {
 	CreateNotification(ctx context.Context, notif notifications.Notification) (int, error)
 	AssignNotificationToUser(ctx context.Context, userID, notificationID int) error
-	AssignNotificationToUsersWithPermission(ctx context.Context, notificationID int, permission string) error
-	GetUserIDsWithPermission(ctx context.Context, permission string) ([]int, error)
+	// AssignNotificationToUsersWithPermission skips users who have in-app switched off
+	// for the notification's category, and returns the IDs of the users it assigned.
+	AssignNotificationToUsersWithPermission(ctx context.Context, notificationID int, permission string) ([]int, error)
 	GetUsersWithPermissionAndEmail(ctx context.Context, permission string) ([]UserEmailInfo, error)
 	GetNotificationsForUser(ctx context.Context, userID int, limit, offset int, includeDismissed bool) ([]notifications.UserNotification, error)
 	GetUnreadCountForUser(ctx context.Context, userID int) (int, error)
@@ -76,26 +77,20 @@ func (r *SqlNotificationRepository) AssignNotificationToUser(ctx context.Context
 	return err
 }
 
-func (r *SqlNotificationRepository) AssignNotificationToUsersWithPermission(ctx context.Context, notificationID int, permission string) error {
+func (r *SqlNotificationRepository) AssignNotificationToUsersWithPermission(ctx context.Context, notificationID int, permission string) ([]int, error) {
 	query := `
 		INSERT OR IGNORE INTO user_notifications (user_id, notification_id)
-		SELECT DISTINCT ur.user_id, ?
-		FROM user_roles ur
-		JOIN role_permissions rp ON ur.role_id = rp.role_id
-		JOIN permissions p ON rp.permission_id = p.id
-		WHERE LOWER(p.name) = LOWER(?)`
-	_, err := r.db.Writer.ExecContext(ctx, query, notificationID, permission)
-	return err
-}
-
-func (r *SqlNotificationRepository) GetUserIDsWithPermission(ctx context.Context, permission string) ([]int, error) {
-	query := `
-		SELECT DISTINCT ur.user_id
-		FROM user_roles ur
-		JOIN role_permissions rp ON ur.role_id = rp.role_id
-		JOIN permissions p ON rp.permission_id = p.id
-		WHERE LOWER(p.name) = LOWER(?)`
-	rows, err := r.db.Reader.QueryContext(ctx, query, permission)
+		SELECT DISTINCT ur.user_id, n.id
+		FROM notifications n
+		JOIN permissions p ON LOWER(p.name) = LOWER(?)
+		JOIN role_permissions rp ON rp.permission_id = p.id
+		JOIN user_roles ur ON ur.role_id = rp.role_id
+		LEFT JOIN notification_channel_preferences pref
+			ON pref.user_id = ur.user_id AND LOWER(pref.category) = LOWER(n.category)
+		LEFT JOIN notification_channel_defaults def ON LOWER(def.category) = LOWER(n.category)
+		WHERE n.id = ? AND COALESCE(pref.inapp_enabled, def.inapp_enabled, 1) = 1
+		RETURNING user_id`
+	rows, err := r.db.Writer.QueryContext(ctx, query, permission, notificationID)
 	if err != nil {
 		return nil, err
 	}

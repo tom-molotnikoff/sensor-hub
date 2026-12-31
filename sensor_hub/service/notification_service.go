@@ -38,18 +38,16 @@ func (s *NotificationService) CreateNotification(ctx context.Context, notif noti
 		return 0, fmt.Errorf("failed to create notification: %w", err)
 	}
 
-	if err := s.repo.AssignNotificationToUsersWithPermission(ctx, id, targetPermission); err != nil {
+	userIDs, err := s.repo.AssignNotificationToUsersWithPermission(ctx, id, targetPermission)
+	if err != nil {
 		return 0, fmt.Errorf("failed to assign notification: %w", err)
 	}
 
 	// Push via WebSocket to all assigned users
 	if s.ws != nil {
-		userIDs, err := s.repo.GetUserIDsWithPermission(ctx, targetPermission)
-		if err == nil {
-			notif.ID = id
-			for _, userID := range userIDs {
-				s.ws.BroadcastToUser(userID, notif)
-			}
+		notif.ID = id
+		for _, userID := range userIDs {
+			s.ws.BroadcastToUser(userID, notif)
 		}
 	}
 

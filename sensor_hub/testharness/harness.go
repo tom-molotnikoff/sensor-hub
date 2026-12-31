@@ -486,12 +486,8 @@ func (a *harnessNotifRepoAdapter) CreateNotification(ctx context.Context, notif 
 	return a.repo.CreateNotification(ctx, notif)
 }
 
-func (a *harnessNotifRepoAdapter) AssignNotificationToUsersWithPermission(ctx context.Context, notifID int, permission string) error {
+func (a *harnessNotifRepoAdapter) AssignNotificationToUsersWithPermission(ctx context.Context, notifID int, permission string) ([]int, error) {
 	return a.repo.AssignNotificationToUsersWithPermission(ctx, notifID, permission)
-}
-
-func (a *harnessNotifRepoAdapter) GetUserIDsWithPermission(ctx context.Context, permission string) ([]int, error) {
-	return a.repo.GetUserIDsWithPermission(ctx, permission)
 }
 
 func (a *harnessNotifRepoAdapter) GetUsersWithPermissionAndEmail(ctx context.Context, permission string) ([]alerting.UserEmailInfo, error) {

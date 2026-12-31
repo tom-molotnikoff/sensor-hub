@@ -103,12 +103,8 @@ func (a *notifRepoAdapter) CreateNotification(ctx context.Context, notif notific
 	return a.inner.CreateNotification(ctx, notif)
 }
 
-func (a *notifRepoAdapter) AssignNotificationToUsersWithPermission(ctx context.Context, notifID int, permission string) error {
+func (a *notifRepoAdapter) AssignNotificationToUsersWithPermission(ctx context.Context, notifID int, permission string) ([]int, error) {
 	return a.inner.AssignNotificationToUsersWithPermission(ctx, notifID, permission)
-}
-
-func (a *notifRepoAdapter) GetUserIDsWithPermission(ctx context.Context, permission string) ([]int, error) {
-	return a.inner.GetUserIDsWithPermission(ctx, permission)
 }
 
 func (a *notifRepoAdapter) GetUsersWithPermissionAndEmail(ctx context.Context, permission string) ([]alerting.UserEmailInfo, error) {
@@ -477,6 +473,70 @@ func TestProcessReading_emailGatedByPreference(t *testing.T) {
 	_ = userA
 }
 
+func TestProcessReading_inAppGatedByPreference(t *testing.T) {
+	tests := []struct {
+		name            string
+		measurementType string
+		insertRule      func(t *testing.T, db *sql.DB, sensorID, mtID int)
+		reading         alerting.ReadingAlert
+	}{
+		{
+			name:            "status-based",
+			measurementType: "contact",
+			insertRule: func(t *testing.T, db *sql.DB, sensorID, mtID int) {
+				insertStatusAlertRule(t, db, sensorID, mtID, "open", 0)
+			},
+			reading: alerting.ReadingAlert{StatusValue: "open"},
+		},
+		{
+			name:            "numeric",
+			measurementType: "temperature",
+			insertRule: func(t *testing.T, db *sql.DB, sensorID, mtID int) {
+				insertNumericAlertRule(t, db, sensorID, mtID, 30.0, 10.0, true, 0)
+			},
+			reading: alerting.ReadingAlert{NumericValue: 35.0},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			db := newTestDB(t)
+			sensorID := insertSensor(t, db, "hallway")
+			tt.insertRule(t, db, sensorID, getMeasurementTypeID(t, db, tt.measurementType))
+
+			inAppOn := insertUserWithRole(t, db, "in-app-on", "on@example.com", "admin")
+			inAppOff := insertUserWithRole(t, db, "in-app-off", "off@example.com", "admin")
+			repo := database.NewNotificationRepository(testHandles(db), slog.New(slog.NewTextHandler(io.Discard, nil)))
+			require.NoError(t, repo.SetChannelPreference(ctx, notifications.ChannelPreference{
+				UserID: inAppOff, Category: notifications.CategoryThresholdAlert, EmailEnabled: true, InAppEnabled: false,
+			}))
+
+			ws := &recordingWS{}
+			email := &recordingEmail{}
+			p := newProcessor(t, db, ws, email)
+
+			tt.reading.SensorID = sensorID
+			tt.reading.SensorName = "hallway"
+			tt.reading.MeasurementType = tt.measurementType
+			require.NoError(t, p.ProcessReading(ctx, tt.reading))
+
+			unreadOn, err := repo.GetUnreadCountForUser(ctx, inAppOn)
+			require.NoError(t, err)
+			unreadOff, err := repo.GetUnreadCountForUser(ctx, inAppOff)
+			require.NoError(t, err)
+			assert.Equal(t, 1, unreadOn)
+			assert.Equal(t, 0, unreadOff)
+
+			require.Equal(t, 1, ws.broadcastCount())
+			assert.Equal(t, inAppOn, ws.calls[0].userID)
+
+			assert.Equal(t, 1, countAlertHistory(t, db))
+			assert.Eventually(t, func() bool { return email.sendCount() == 2 }, 2*time.Second, 5*time.Millisecond,
+				"in-app off must not stop email")
+		})
+	}
+}
+
 // ============================================================
 // Notification persist failure propagates error
 // ============================================================
@@ -514,10 +574,7 @@ var errCreateFailed = errors.New("db: simulated write failure")
 func (f *failingCreateNotificationRepo) CreateNotification(_ context.Context, _ notifications.Notification) (int, error) {
 	return 0, errCreateFailed
 }
-func (f *failingCreateNotificationRepo) AssignNotificationToUsersWithPermission(_ context.Context, _ int, _ string) error {
-	return nil
-}
-func (f *failingCreateNotificationRepo) GetUserIDsWithPermission(_ context.Context, _ string) ([]int, error) {
+func (f *failingCreateNotificationRepo) AssignNotificationToUsersWithPermission(_ context.Context, _ int, _ string) ([]int, error) {
 	return nil, nil
 }
 func (f *failingCreateNotificationRepo) GetUsersWithPermissionAndEmail(_ context.Context, _ string) ([]alerting.UserEmailInfo, error) {
