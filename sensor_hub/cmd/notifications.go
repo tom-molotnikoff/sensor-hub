@@ -149,19 +149,24 @@ var notificationsPreferencesCmd = &cobra.Command{
 var notificationsSetPreferenceCmd = &cobra.Command{
 	Use:   "set-preference",
 	Short: "Set a notification channel preference",
+	Long:  "Set which channels a notification category reaches you through. A channel whose flag is not given keeps its current setting.",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		category, _ := cmd.Flags().GetString("category")
-		emailEnabled, _ := cmd.Flags().GetBool("email-enabled")
-		inappEnabled, _ := cmd.Flags().GetBool("inapp-enabled")
+		body := gen.SetChannelPreferenceJSONRequestBody{
+			Category: gen.ChannelPreferenceCategory(category),
+		}
+		if cmd.Flags().Changed("email-enabled") {
+			emailEnabled, _ := cmd.Flags().GetBool("email-enabled")
+			body.EmailEnabled = &emailEnabled
+		}
+		if cmd.Flags().Changed("inapp-enabled") {
+			inappEnabled, _ := cmd.Flags().GetBool("inapp-enabled")
+			body.InappEnabled = &inappEnabled
+		}
 
 		client, ctx, err := newAPIClient(cmd)
 		if err != nil {
 			return err
-		}
-		body := gen.SetChannelPreferenceJSONRequestBody{
-			Category:     gen.ChannelPreferenceCategory(category),
-			EmailEnabled: &emailEnabled,
-			InappEnabled: &inappEnabled,
 		}
 		return consumeJSON(client.SetChannelPreference(ctx, body))
 	},
@@ -169,7 +174,7 @@ var notificationsSetPreferenceCmd = &cobra.Command{
 
 func init() {
 	notificationsSetPreferenceCmd.Flags().String("category", "", "Notification category (required)")
-	notificationsSetPreferenceCmd.Flags().Bool("email-enabled", false, "Enable email notifications")
-	notificationsSetPreferenceCmd.Flags().Bool("inapp-enabled", false, "Enable in-app notifications")
+	notificationsSetPreferenceCmd.Flags().Bool("email-enabled", false, "Enable email notifications (use --email-enabled=false to switch off)")
+	notificationsSetPreferenceCmd.Flags().Bool("inapp-enabled", false, "Enable in-app notifications (use --inapp-enabled=false to switch off)")
 	_ = notificationsSetPreferenceCmd.MarkFlagRequired("category")
 }

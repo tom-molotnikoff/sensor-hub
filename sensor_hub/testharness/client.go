@@ -462,6 +462,10 @@ func (c *Client) GetAlertHistory(sensorID int) (json.RawMessage, int) {
 
 // --- Notifications ---
 
+func (c *Client) GetChannelPreferences() (json.RawMessage, int) {
+	return c.consume(c.gen.GetChannelPreferences(c.ctx()))
+}
+
 func (c *Client) SetChannelPreference(pref gen.ChannelPreference) int {
 	return c.statusOnly(c.gen.SetChannelPreference(c.ctx(), gen.SetChannelPreferenceJSONRequestBody(pref)))
 }

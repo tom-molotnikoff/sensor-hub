@@ -26,7 +26,13 @@ Notifications are the delivery mechanism for alerts and system events. The curre
 
 ## Notification preferences
 
-Each user can configure which categories of notifications they receive and through which channels.
+Each user can configure which categories of notifications they receive and through which channels. Switching a channel off applies to new notifications: those already in the app stay there.
+
+From the CLI, `sensor-hub notifications set-preference` changes only the channels you give it. This switches in-app off for threshold alerts and leaves email as it was:
+
+```bash
+sensor-hub notifications set-preference --category threshold_alert --inapp-enabled=false
+```
 
 The **Stored Secrets** category (`secret_failure`) tells users with `view_notifications_config` when the hub started with stored secrets, such as broker passwords, that it could not decrypt and that need entering again (see [Secrets that need re-entry](configuration#secrets-that-need-re-entry)). It is in-app only by default.
 

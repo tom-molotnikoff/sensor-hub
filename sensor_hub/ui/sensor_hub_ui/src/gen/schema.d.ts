@@ -1138,7 +1138,7 @@ export interface paths {
         put?: never;
         /**
          * Set notification preference
-         * @description Sets a channel preference for a notification category. Requires manage_notifications permission.
+         * @description Sets a channel preference for a notification category. An omitted channel keeps its current value. Requires manage_notifications permission.
          */
         post: operations["setChannelPreference"];
         delete?: never;
@@ -5882,7 +5882,7 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessMessage"];
                 };
             };
-            /** @description Invalid request (category required) */
+            /** @description Invalid request (category missing, or unknown with a channel omitted) */
             400: {
                 headers: {
                     [name: string]: unknown;

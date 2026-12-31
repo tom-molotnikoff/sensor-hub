@@ -389,6 +389,8 @@ func TestSetChannelPreference_ServiceError(t *testing.T) {
 	reqBody := gen.SetChannelPreferenceJSONRequestBody{Category: "threshold_alert"}
 	jsonBody, _ := json.Marshal(reqBody)
 
+	mockService.On("GetChannelPreferences", mock.Anything, 1).
+		Return([]notifications.ChannelPreference{{Category: "threshold_alert"}}, nil)
 	mockService.On("SetChannelPreference", mock.Anything, 1, mock.AnythingOfType("notifications.ChannelPreference")).
 		Return(errors.New("db error"))
 

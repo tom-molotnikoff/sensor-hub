@@ -5,6 +5,7 @@ import (
 	"example/sensorHub/notifications"
 	"example/sensorHub/ws"
 	"net/http"
+	"slices"
 
 	"github.com/gin-gonic/gin"
 )
@@ -116,24 +117,32 @@ func (s *Server) SetChannelPreference(c *gin.Context) {
 		return
 	}
 
-	emailEnabled := false
-	if req.EmailEnabled != nil {
-		emailEnabled = *req.EmailEnabled
-	}
-	inappEnabled := false
-	if req.InappEnabled != nil {
-		inappEnabled = *req.InappEnabled
-	}
-
 	pref := notifications.ChannelPreference{
-		UserID:       userID,
-		Category:     notifications.NotificationCategory(req.Category),
-		EmailEnabled: emailEnabled,
-		InAppEnabled: inappEnabled,
+		UserID:   userID,
+		Category: notifications.NotificationCategory(req.Category),
+	}
+	if req.EmailEnabled == nil || req.InappEnabled == nil {
+		current, err := s.notificationService.GetChannelPreferences(ctx, userID)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to get preferences", "error": err.Error()})
+			return
+		}
+		i := slices.IndexFunc(current, func(p notifications.ChannelPreference) bool { return p.Category == pref.Category })
+		if i < 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"message": "unknown notification category"})
+			return
+		}
+		pref.EmailEnabled = current[i].EmailEnabled
+		pref.InAppEnabled = current[i].InAppEnabled
+	}
+	if req.EmailEnabled != nil {
+		pref.EmailEnabled = *req.EmailEnabled
+	}
+	if req.InappEnabled != nil {
+		pref.InAppEnabled = *req.InappEnabled
 	}
 
-	err := s.notificationService.SetChannelPreference(ctx, userID, pref)
-	if err != nil {
+	if err := s.notificationService.SetChannelPreference(ctx, userID, pref); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"message": "failed to set preference", "error": err.Error()})
 		return
 	}
