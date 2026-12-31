@@ -19,12 +19,8 @@ func (a *notifRepoAdapter) CreateNotification(ctx context.Context, notif notific
 	return a.repo.CreateNotification(ctx, notif)
 }
 
-func (a *notifRepoAdapter) AssignNotificationToUsersWithPermission(ctx context.Context, notifID int, permission string) error {
+func (a *notifRepoAdapter) AssignNotificationToUsersWithPermission(ctx context.Context, notifID int, permission string) ([]int, error) {
 	return a.repo.AssignNotificationToUsersWithPermission(ctx, notifID, permission)
-}
-
-func (a *notifRepoAdapter) GetUserIDsWithPermission(ctx context.Context, permission string) ([]int, error) {
-	return a.repo.GetUserIDsWithPermission(ctx, permission)
 }
 
 func (a *notifRepoAdapter) GetUsersWithPermissionAndEmail(ctx context.Context, permission string) ([]alerting.UserEmailInfo, error) {

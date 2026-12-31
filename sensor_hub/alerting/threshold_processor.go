@@ -30,8 +30,7 @@ type UserEmailInfo struct {
 // Defined locally to avoid an import cycle (db imports alerting).
 type NotificationRepository interface {
 	CreateNotification(ctx context.Context, notif notifications.Notification) (int, error)
-	AssignNotificationToUsersWithPermission(ctx context.Context, notifID int, permission string) error
-	GetUserIDsWithPermission(ctx context.Context, permission string) ([]int, error)
+	AssignNotificationToUsersWithPermission(ctx context.Context, notifID int, permission string) ([]int, error)
 	GetUsersWithPermissionAndEmail(ctx context.Context, permission string) ([]UserEmailInfo, error)
 	GetChannelPreference(ctx context.Context, userID int, category notifications.NotificationCategory) (*notifications.ChannelPreference, error)
 }
@@ -207,20 +206,16 @@ func (p *ThresholdAlertProcessor) ProcessReading(ctx context.Context, r ReadingA
 	}
 
 	const targetPermission = "view_alerts"
-	if err := p.notifRepo.AssignNotificationToUsersWithPermission(ctx, notifID, targetPermission); err != nil {
+	userIDs, err := p.notifRepo.AssignNotificationToUsersWithPermission(ctx, notifID, targetPermission)
+	if err != nil {
 		p.logger.Error("failed to assign notification to users", "sensor_name", r.SensorName, "rule_id", rule.ID, "error", err)
 		return fmt.Errorf("failed to assign notification to users: %w", err)
 	}
 
 	if p.ws != nil {
-		userIDs, err := p.notifRepo.GetUserIDsWithPermission(ctx, targetPermission)
-		if err != nil {
-			p.logger.Warn("failed to get user IDs for WS broadcast", "sensor_name", r.SensorName, "error", err)
-		} else {
-			notif.ID = notifID
-			for _, userID := range userIDs {
-				p.ws.BroadcastToUser(userID, notif)
-			}
+		notif.ID = notifID
+		for _, userID := range userIDs {
+			p.ws.BroadcastToUser(userID, notif)
 		}
 	}
 

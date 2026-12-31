@@ -225,7 +225,7 @@ sensor-hub notifications dismiss 5                   # Dismiss
 sensor-hub notifications bulk-read                   # Mark all as read
 sensor-hub notifications bulk-dismiss                # Dismiss all
 sensor-hub notifications preferences                 # Get preferences
-sensor-hub notifications set-preference --category threshold_alert --email-enabled --inapp-enabled
+sensor-hub notifications set-preference --category threshold_alert --email-enabled --inapp-enabled=false   # An omitted channel keeps its setting
 ```
 
 ### Auth

@@ -2454,7 +2454,7 @@ paths:
       tags:
         - notifications
       summary: Set notification preference
-      description: Sets a channel preference for a notification category. Requires manage_notifications permission.
+      description: Sets a channel preference for a notification category. An omitted channel keeps its current value. Requires manage_notifications permission.
       operationId: setChannelPreference
       x-required-permission: manage_notifications
       requestBody:
@@ -2471,7 +2471,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/SuccessMessage'
         '400':
-          description: Invalid request (category required)
+          description: Invalid request (category missing, or unknown with a channel omitted)
           content:
             application/json:
               schema:
